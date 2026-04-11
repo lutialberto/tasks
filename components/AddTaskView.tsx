@@ -39,24 +39,24 @@ export default function AddTaskView({
   // Obtener tipos de tareas ya registrados para este día
   const existingTaskTypes = tasksForDate.map(task => task.types[0]);
 
-  // Inicializar las tareas existentes como seleccionadas cuando cambia la fecha
+  // Resetear y cargar tareas existentes cuando cambia la fecha
   useEffect(() => {
     if (selectedDate !== lastProcessedDate) {
-      setOriginalTaskTypes(existingTaskTypes);
       setLastProcessedDate(selectedDate);
+      setOriginalTaskTypes(existingTaskTypes);
       
-      // Auto-seleccionar las tareas existentes
-      if (existingTaskTypes.length > 0) {
-        const newSelected = [...selectedTaskTypes];
-        existingTaskTypes.forEach(taskType => {
-          if (!newSelected.includes(taskType)) {
-            newSelected.push(taskType);
-          }
-        });
-        setSelectedTaskTypes(newSelected);
-      }
+      // SIEMPRE resetear las selecciones a solo las tareas existentes para esta fecha
+      setSelectedTaskTypes([...existingTaskTypes]);
     }
-  }, [selectedDate, existingTaskTypes.length]);
+  }, [selectedDate]);
+
+  // Actualizar cuando cambien las tareas para la fecha (independiente del cambio de fecha)
+  useEffect(() => {
+    // Si ya procesamos esta fecha, actualizar las tareas originales sin cambiar las selecciones
+    if (selectedDate === lastProcessedDate) {
+      setOriginalTaskTypes(existingTaskTypes);
+    }
+  }, [tasksForDate]);
 
   const toggleTaskType = (typeId: TaskTypeCode) => {
     setSelectedTaskTypes(
