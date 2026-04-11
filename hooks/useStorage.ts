@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Task from '../models/task';
+import Task, { TaskDashboardConfig } from '../models/task';
+import { TaskTypeCode } from '../models/taskType';
 
 export const useStorage = () => {
   const loadTasks = async (): Promise<Task[]> => {
@@ -20,5 +21,28 @@ export const useStorage = () => {
     }
   };
 
-  return { loadTasks, saveTasks };
+  const loadDashboardConfigs = async (): Promise<Record<string, TaskDashboardConfig>> => {
+    try {
+      const savedConfigs = await AsyncStorage.getItem('dashboardConfigs');
+      return savedConfigs ? JSON.parse(savedConfigs) : {};
+    } catch (error) {
+      console.error('Error loading dashboard configs:', error);
+      return {};
+    }
+  };
+
+  const saveDashboardConfigs = async (configs: Record<string, TaskDashboardConfig>): Promise<void> => {
+    try {
+      await AsyncStorage.setItem('dashboardConfigs', JSON.stringify(configs));
+    } catch (error) {
+      console.error('Error saving dashboard configs:', error);
+    }
+  };
+
+  return { 
+    loadTasks, 
+    saveTasks, 
+    loadDashboardConfigs, 
+    saveDashboardConfigs 
+  };
 };

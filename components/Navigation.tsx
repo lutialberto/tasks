@@ -25,6 +25,14 @@ export default function Navigation({ currentView, onViewChange }: NavigationProp
           Calendario
         </Text>
       </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.navButton, currentView === 'dashboard' && styles.activeNavButton]}
+        onPress={() => onViewChange('dashboard')}
+      >
+        <Text style={[styles.navButtonText, currentView === 'dashboard' && styles.activeNavButtonText]}>
+          Dashboard
+        </Text>
+      </TouchableOpacity>
     </View>
   );
 }

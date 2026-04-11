@@ -13,3 +13,16 @@ export const formatDate = (dateString: string): string => {
 export const getCurrentDate = (): string => {
   return new Date().toISOString().split('T')[0];
 };
+
+export const daysBetweenDates = (fromDate: string, toDate: string): number => {
+  const [fromYear, fromMonth, fromDay] = fromDate.split('-').map(num => parseInt(num, 10));
+  const [toYear, toMonth, toDay] = toDate.split('-').map(num => parseInt(num, 10));
+  
+  const from = new Date(fromYear, fromMonth - 1, fromDay);
+  const to = new Date(toYear, toMonth - 1, toDay);
+  
+  const diffTime = to.getTime() - from.getTime();
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  
+  return diffDays;
+};
