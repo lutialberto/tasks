@@ -20,10 +20,10 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(getCurrentDate());
   const [selectedTaskTypes, setSelectedTaskTypes] = useState<TaskTypeCode[]>([]);
   
-  const { tasks, calendarData, addTask, getTasksForDate } = useTasks();
+  const { tasks, calendarData, saveTasksForDate, getTasksForDate } = useTasks();
 
   const handleSaveTask = async () => {
-    const success = await addTask(selectedDate, selectedTaskTypes);
+    const success = await saveTasksForDate(selectedDate, selectedTaskTypes);
     if (success) {
       setSelectedTaskTypes([]);
       setCurrentView('calendar');

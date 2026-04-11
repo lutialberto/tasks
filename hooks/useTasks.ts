@@ -24,11 +24,14 @@ export const useTasks = () => {
     setCalendarData(generateCalendarData(tasks));
   }, [tasks]);
 
-  const addTask = useCallback(async (date: string, taskTypes: TaskTypeCode[]) => {
+  const saveTasksForDate = useCallback(async (date: string, taskTypes: TaskTypeCode[]) => {
     if (taskTypes.length === 0) {
       Alert.alert('Error', 'Selecciona al menos un tipo de tarea');
       return false;
     }
+
+    // Eliminar todas las tareas existentes para esta fecha
+    const tasksWithoutThisDate = tasks.filter(task => task.date !== date);
 
     // Crear una tarea individual por cada tipo seleccionado
     const newTasks: Task[] = taskTypes.map(taskType => ({
@@ -38,7 +41,8 @@ export const useTasks = () => {
       timestamp: Date.now()
     }));
 
-    const updatedTasks = [...tasks, ...newTasks];
+    // Combinar las tareas de otros días con las nuevas tareas de este día
+    const updatedTasks = [...tasksWithoutThisDate, ...newTasks];
     await saveTasks(updatedTasks);
     setTasks(updatedTasks);
     Alert.alert('Éxito', `${taskTypes.length} tarea${taskTypes.length > 1 ? 's' : ''} registrada${taskTypes.length > 1 ? 's' : ''} correctamente`);
@@ -52,7 +56,7 @@ export const useTasks = () => {
   return {
     tasks,
     calendarData,
-    addTask,
+    saveTasksForDate,
     getTasksForDate
   };
 };
