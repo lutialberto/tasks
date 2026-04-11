@@ -11,7 +11,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import Task from '../models/task';
-import TASK_TYPES, { TaskTypeCode } from '../models/taskType';
+import TASK_TYPES, { TaskTypeCode, TaskType } from '../models/taskType';
 import { formatDate } from '../utils/dateUtils';
 
 interface AddTaskViewProps {
@@ -35,6 +35,7 @@ export default function AddTaskView({
   const [lastProcessedDate, setLastProcessedDate] = useState<string>('');
   const [showTopGradient, setShowTopGradient] = useState(false);
   const [showBottomGradient, setShowBottomGradient] = useState(false);
+  const [orderedTaskTypes, setOrderedTaskTypes] = useState<TaskType[]>(TASK_TYPES);
 
   // Obtener tipos de tareas ya registrados para este día
   const existingTaskTypes = tasksForDate.map(task => task.types[0]);
@@ -44,6 +45,15 @@ export default function AddTaskView({
     if (selectedDate !== lastProcessedDate) {
       setLastProcessedDate(selectedDate);
       setOriginalTaskTypes(existingTaskTypes);
+      
+      // Ordenar tipos de tareas: primero las guardadas, luego las demás
+      const savedTaskTypes = TASK_TYPES.filter(type => 
+        existingTaskTypes.includes(type.id)
+      );
+      const remainingTaskTypes = TASK_TYPES.filter(type => 
+        !existingTaskTypes.includes(type.id)
+      );
+      setOrderedTaskTypes([...savedTaskTypes, ...remainingTaskTypes]);
       
       // SIEMPRE resetear las selecciones a solo las tareas existentes para esta fecha
       setSelectedTaskTypes([...existingTaskTypes]);
@@ -108,7 +118,7 @@ export default function AddTaskView({
             scrollEventThrottle={16}
           >
             <View style={styles.taskTypesGrid}>
-              {TASK_TYPES.map(type => {
+              {orderedTaskTypes.map(type => {
                 const isSelected = selectedTaskTypes.includes(type.id);
                 const isOriginallyExisting = originalTaskTypes.includes(type.id);
                 const isDeselected = isOriginallyExisting && !isSelected;
