@@ -105,6 +105,7 @@ export default function App() {
         return (
           <DashboardView
             dashboardConfigs={dashboardConfigs}
+            tasks={tasks}
             onConfigureTask={handleConfigureTask}
             onAddTask={handleAddTaskToDashboard}
           />

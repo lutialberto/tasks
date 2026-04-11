@@ -1,4 +1,4 @@
-export type TaskTypeCode = "office" | "exercise" | "bath" | "tooth" | "sex" | "plant" | "cook" | "mom" | "dad" | "brother" | "shave" | "nails" | "hair" | "medication" | "study" | "workout" | "relax" | "social" | "hobby" | "errand" | "selfcare" | "hair" | "laverap" | "code" | "alcohol";
+export type TaskTypeCode = "office" | "exercise" | "bath" | "tooth" | "sex" | "plant" | "cook" | "mom" | "dad" | "brother" | "shave" | "nails" | "hair" | "medication" | "study" | "workout" | "relax" | "social" | "hobby" | "errand" | "selfcare" | "hair" | "laverap" | "code" | "alcohol" | "rent" | "bills";
 
 export type TaskType = {
   id: TaskTypeCode;
@@ -24,6 +24,8 @@ const TASK_TYPES_2: Record<TaskTypeCode, TaskType> = {
   code: { id: 'code', name: 'Programing', color: '#FFD700', icon: 'code-outline' },
   alcohol: { id: 'alcohol', name: 'Alcohol', color: '#8B0000', icon: 'wine-outline' },
   sex: { id: 'sex', name: 'Paja', color: '#AF52DE', icon: 'heart-outline' },
+  rent: { id: 'rent', name: 'Alquiler', color: '#4A90E2', icon: 'home-outline' },
+  bills: { id: 'bills', name: 'Cuentas', color: '#F5A623', icon: 'card-outline' },
 };
 
 const TASK_TYPES = Object.values(TASK_TYPES_2);

@@ -3,19 +3,69 @@ import { StyleSheet, Text, View, ScrollView, TouchableOpacity } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { TaskTypeCode } from '../models/taskType';
 import { DashboardMetricType, TaskDashboardConfig } from '../models/task';
+import Task from '../models/task';
 import TASK_TYPES from '../models/taskType';
 import { getCurrentDate, daysBetweenDates } from '../utils/dateUtils';
+import { calculateRangeInfo, formatRangeMessage } from '../utils/rangeWindowUtils';
 
 interface DashboardViewProps {
   dashboardConfigs: Record<string, TaskDashboardConfig>;
+  tasks: Task[]; // Agregar tareas para poder acceder a todas las fechas
   onConfigureTask: (taskType: TaskTypeCode) => void;
   onAddTask: () => void;
 }
 
-export default function DashboardView({ dashboardConfigs, onConfigureTask, onAddTask }: DashboardViewProps) {
+export default function DashboardView({ dashboardConfigs, tasks, onConfigureTask, onAddTask }: DashboardViewProps) {
   const currentDate = getCurrentDate();
 
-  const calculateMetric = (config: TaskDashboardConfig): { value: number; status: 'good' | 'warning' | 'alert'; messageType: 'normal' | 'today' | 'never' } => {
+  // Función auxiliar para obtener todas las fechas de tareas de un tipo específico
+  const getTaskDatesForType = (taskType: TaskTypeCode): string[] => {
+    return tasks
+      .filter(task => task.types.includes(taskType))
+      .map(task => task.date)
+      .sort((a, b) => a.localeCompare(b)); // Ordenar cronológicamente
+  };
+
+  const calculateMetric = (config: TaskDashboardConfig, taskTypeCode: string): { value: number; status: 'good' | 'warning' | 'alert'; messageType: 'normal' | 'today' | 'never' | 'range' } => {
+    if (!config.lastCompleted && config.metricType !== 'rangeWindow') {
+      return { value: 0, status: 'alert', messageType: 'never' };
+    }
+
+    // Manejo especial para rangeWindow
+    if (config.metricType === 'rangeWindow' && config.rangeConfig) {
+      const taskDates = getTaskDatesForType(taskTypeCode as TaskTypeCode);
+      const rangeInfo = calculateRangeInfo(config.rangeConfig, taskDates, currentDate);
+      
+      let status: 'good' | 'warning' | 'alert';
+      switch (rangeInfo.status) {
+        case 'completed':
+          status = 'good';
+          break;
+        case 'completedOutOfRange':
+          status = 'warning'; // Amarillo para indicar que se hizo fuera del rango
+          break;
+        case 'available':
+          status = 'good';
+          break;
+        case 'warning':
+          status = 'warning';
+          break;
+        case 'alert':
+          status = 'alert';
+          break;
+        case 'waiting':
+        default:
+          status = 'good';
+          break;
+      }
+      
+      return {
+        value: rangeInfo.daysLeft,
+        status,
+        messageType: 'range'
+      };
+    }
+
     if (!config.lastCompleted) {
       return { value: 0, status: 'alert', messageType: 'never' };
     }
@@ -87,7 +137,14 @@ export default function DashboardView({ dashboardConfigs, onConfigureTask, onAdd
     }
   };
 
-  const getMetricText = (config: TaskDashboardConfig, metric: { value: number; status: string; messageType: string }): string => {
+  const getMetricText = (config: TaskDashboardConfig, metric: { value: number; status: string; messageType: string }, taskTypeCode: string): string => {
+    // Casos especiales para rangeWindow
+    if (metric.messageType === 'range' && config.rangeConfig) {
+      const taskDates = getTaskDatesForType(taskTypeCode as TaskTypeCode);
+      const rangeInfo = calculateRangeInfo(config.rangeConfig, taskDates, currentDate);
+      return formatRangeMessage(config.rangeConfig, rangeInfo);
+    }
+    
     // Casos especiales para "hecho hoy" y "nunca"
     if (metric.messageType === 'today') {
       switch (config.metricType) {
@@ -140,32 +197,72 @@ export default function DashboardView({ dashboardConfigs, onConfigureTask, onAdd
     }
   };
 
-  const getAlertBorderStyle = (config: TaskDashboardConfig) => {
-    if (config.metricType !== 'alert' || !config.lastCompleted) {
-      return {};
+  const getAlertBorderStyle = (config: TaskDashboardConfig, taskTypeCode: string) => {
+    if (config.metricType === 'alert' && config.lastCompleted) {
+      const daysSinceCompleted = daysBetweenDates(config.lastCompleted, currentDate);
+      const daysLeft = config.windowDays - daysSinceCompleted;
+
+      if (daysLeft <= 0) {
+        // Fuera de ventana (rota) - Rojo intenso
+        return {
+          borderColor: '#FF3B30',
+          borderWidth: 2,
+        };
+      } else if (daysLeft === 1) {
+        // Último día - Naranja urgente
+        return {
+          borderColor: '#FF9500',
+          borderWidth: 2,
+        };
+      } else if (daysLeft === 2) {
+        // Día anterior - Amarillo precaución
+        return {
+          borderColor: '#FFD60A',
+          borderWidth: 2,
+        };
+      }
     }
 
-    const daysSinceCompleted = daysBetweenDates(config.lastCompleted, currentDate);
-    const daysLeft = config.windowDays - daysSinceCompleted;
-
-    if (daysLeft <= 0) {
-      // Fuera de ventana (rota) - Rojo intenso
-      return {
-        borderColor: '#FF3B30',
-        borderWidth: 2,
-      };
-    } else if (daysLeft === 1) {
-      // Último día - Naranja urgente
-      return {
-        borderColor: '#FF9500',
-        borderWidth: 2,
-      };
-    } else if (daysLeft === 2) {
-      // Día anterior - Amarillo precaución
-      return {
-        borderColor: '#FFD60A',
-        borderWidth: 2,
-      };
+    if (config.metricType === 'rangeWindow' && config.rangeConfig) {
+      const taskDates = getTaskDatesForType(taskTypeCode as TaskTypeCode);
+      const rangeInfo = calculateRangeInfo(config.rangeConfig, taskDates, currentDate);
+      
+      switch (rangeInfo.status) {
+        case 'alert':
+          // Período vencido - Rojo intenso
+          return {
+            borderColor: '#FF3B30',
+            borderWidth: 2,
+          };
+        case 'warning':
+          // Quedan pocos días - Naranja urgente
+          return {
+            borderColor: '#FF9500',
+            borderWidth: 2,
+          };
+        case 'available':
+          // Disponible - Verde suave
+          return {
+            borderColor: '#34C759',
+            borderWidth: 2,
+          };
+        case 'completed':
+          // Completado - Verde más intenso
+          return {
+            borderColor: '#28a745',
+            borderWidth: 2,
+          };
+        case 'completedOutOfRange':
+          // Completado fuera de rango - Amarillo de advertencia
+          return {
+            borderColor: '#FFD60A',
+            borderWidth: 2,
+          };
+        case 'waiting':
+        default:
+          // Esperando - Sin borde especial
+          return {};
+      }
     }
 
     return {};
@@ -211,17 +308,31 @@ export default function DashboardView({ dashboardConfigs, onConfigureTask, onAdd
           config.metricType === 'alert' && !config.lastCompleted
         )
       ),
+    rangeWindow: configuredTasks
+      .filter(([_, config]) => config.metricType === 'rangeWindow')
+      .sort(([taskTypeCodeA, configA], [taskTypeCodeB, configB]) => {
+        // Ordenar por estado: alert > warning > available > waiting > completed
+        if (!configA.rangeConfig || !configB.rangeConfig) return 0;
+        
+        const taskDatesA = getTaskDatesForType(taskTypeCodeA as TaskTypeCode);
+        const taskDatesB = getTaskDatesForType(taskTypeCodeB as TaskTypeCode);
+        const rangeInfoA = calculateRangeInfo(configA.rangeConfig, taskDatesA, currentDate);
+        const rangeInfoB = calculateRangeInfo(configB.rangeConfig, taskDatesB, currentDate);
+        
+        const statusOrder = { alert: 0, warning: 1, available: 2, waiting: 3, completedOutOfRange: 4, completed: 5 };
+        return statusOrder[rangeInfoA.status] - statusOrder[rangeInfoB.status];
+      }),
     streak: configuredTasks.filter(([_, config]) => config.metricType === 'streak'),
     daysSince: configuredTasks.filter(([_, config]) => config.metricType === 'daysSince')
   };
 
   const renderTaskCard = (taskTypeCode: string, config: any) => {
     const taskType = TASK_TYPES.find(t => t.id === taskTypeCode);
-    const metric = calculateMetric(config);
+    const metric = calculateMetric(config, taskTypeCode);
     
     if (!taskType) return null;
 
-    const alertBorderStyle = getAlertBorderStyle(config);
+    const alertBorderStyle = getAlertBorderStyle(config, taskTypeCode);
 
     return (
       <TouchableOpacity
@@ -239,7 +350,7 @@ export default function DashboardView({ dashboardConfigs, onConfigureTask, onAdd
             <Text style={styles.taskName}>{taskType.name}</Text>
           </View>
           <Text style={styles.metricLabel}>
-            {getMetricText(config, metric)}
+            {getMetricText(config, metric, taskTypeCode)}
           </Text>
         </View>
       </TouchableOpacity>
@@ -272,8 +383,9 @@ export default function DashboardView({ dashboardConfigs, onConfigureTask, onAdd
       ) : (
         <View style={styles.metricsContainer}>
           {renderSection('🚨 Alertas', groupedTasks.alert)}
+          {renderSection('� Rango de fechas', groupedTasks.rangeWindow)}
           {renderSection('🔥 Rachas', groupedTasks.streak)}
-          {renderSection('📅 Días desde', groupedTasks.daysSince)}
+          {renderSection('📊 Días desde', groupedTasks.daysSince)}
         </View>
       )}
 

@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { StyleSheet, Text, View, Modal, TouchableOpacity, TextInput, Alert, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { TaskTypeCode } from '../models/taskType';
-import { DashboardMetricType, TaskDashboardConfig } from '../models/task';
+import { DashboardMetricType, TaskDashboardConfig, RangeWindowConfig } from '../models/task';
 import TASK_TYPES from '../models/taskType';
 
 interface TaskConfigModalProps {
@@ -18,6 +18,7 @@ const METRIC_TYPES: { type: DashboardMetricType; label: string; description: str
   { type: 'streak', label: 'Racha', description: 'Cuantos días consecutivos has realizado la tarea' },
   { type: 'daysSince', label: 'Días desde', description: 'Cuántos días pasaron desde la última vez que realizaste la tarea' },
   { type: 'alert', label: 'Alerta', description: 'Prioriza visibilidad cuando hace mucho que no realizas la tarea' },
+  { type: 'rangeWindow', label: 'Rango de fechas', description: 'Ejecutar tarea en un rango específico de días (ej: primeros 10 días del mes)' },
 ];
 
 export default function TaskConfigModal({ 
@@ -30,6 +31,41 @@ export default function TaskConfigModal({
 }: TaskConfigModalProps) {
   const [metricType, setMetricType] = useState<DashboardMetricType>(existingConfig?.metricType || 'daysSince');
   const [windowDays, setWindowDays] = useState<string>(existingConfig?.windowDays?.toString() || '1');
+  
+  // Estados para rangeWindow
+  const [periodType, setPeriodType] = useState<'monthly' | 'weekly' | 'quarterly' | 'yearly'>(existingConfig?.rangeConfig?.periodType || 'monthly');
+  const [periodLength, setPeriodLength] = useState<string>(existingConfig?.rangeConfig?.periodLength?.toString() || '1');
+  const [startDay, setStartDay] = useState<string>(existingConfig?.rangeConfig?.startDay?.toString() || '1');
+  const [endDay, setEndDay] = useState<string>(existingConfig?.rangeConfig?.endDay?.toString() || '10');
+
+  // Actualizar estados cuando cambie la configuración existente
+  useEffect(() => {
+    if (existingConfig) {
+      setMetricType(existingConfig.metricType);
+      setWindowDays(existingConfig.windowDays?.toString() || '1');
+      
+      if (existingConfig.rangeConfig) {
+        setPeriodType(existingConfig.rangeConfig.periodType || 'monthly');
+        setPeriodLength(existingConfig.rangeConfig.periodLength?.toString() || '1');
+        setStartDay(existingConfig.rangeConfig.startDay?.toString() || '1');
+        setEndDay(existingConfig.rangeConfig.endDay?.toString() || '10');
+      } else {
+        // Resetear a valores por defecto si no hay rangeConfig
+        setPeriodType('monthly');
+        setPeriodLength('1');
+        setStartDay('1');
+        setEndDay('10');
+      }
+    } else {
+      // Resetear a valores por defecto si no hay configuración existente
+      setMetricType('daysSince');
+      setWindowDays('1');
+      setPeriodType('monthly');
+      setPeriodLength('1');
+      setStartDay('1');
+      setEndDay('10');
+    }
+  }, [existingConfig]);
 
   const taskTypeData = taskType ? TASK_TYPES.find(t => t.id === taskType) : null;
 
@@ -37,6 +73,7 @@ export default function TaskConfigModal({
     if (!taskType) return;
 
     let windowDaysNum = 1; // Default
+    let rangeConfig: RangeWindowConfig | undefined;
     
     if (metricType === 'alert') {
       windowDaysNum = parseInt(windowDays);
@@ -45,10 +82,45 @@ export default function TaskConfigModal({
         return;
       }
     }
+    
+    if (metricType === 'rangeWindow') {
+      const startDayNum = parseInt(startDay);
+      const endDayNum = parseInt(endDay);
+      const periodLengthNum = parseInt(periodLength);
+      
+      if (isNaN(startDayNum) || isNaN(endDayNum) || startDayNum < 1) {
+        Alert.alert('Error', 'Los días deben ser números válidos');
+        return;
+      }
+      
+      if (startDayNum >= endDayNum) {
+        Alert.alert('Error', 'El día de inicio debe ser menor al día final');
+        return;
+      }
+      
+      if (isNaN(periodLengthNum) || periodLengthNum < 1) {
+        Alert.alert('Error', 'La frecuencia debe ser un número mayor a 0');
+        return;
+      }
+      
+      rangeConfig = {
+        periodType,
+        periodLength: periodLengthNum,
+        startDay: startDayNum,
+        endDay: endDayNum
+      };
+      
+      // Para rangeWindow, windowDays representa la duración del período completo
+      windowDaysNum = periodType === 'weekly' ? 7 * periodLengthNum :
+                     periodType === 'monthly' ? 30 * periodLengthNum :
+                     periodType === 'quarterly' ? 90 * periodLengthNum :
+                     365 * periodLengthNum; // yearly
+    }
 
     const config: TaskDashboardConfig = {
       metricType,
       windowDays: windowDaysNum,
+      rangeConfig,
       lastCompleted: existingConfig?.lastCompleted,
     };
 
@@ -136,6 +208,70 @@ export default function TaskConfigModal({
                 />
                 <Text style={styles.inputHelp}>
                   Cada cuántos días esperas hacer esta tarea? Cuando estés cerca de ese límite, la tarea se destacará para recordarte que es momento de hacerla.
+                </Text>
+              </>
+            )}
+            
+            {metricType === 'rangeWindow' && (
+              <>
+                <Text style={styles.sectionTitle}>Configuración del rango</Text>
+                
+                <Text style={styles.fieldLabel}>Tipo de período</Text>
+                <View style={styles.pickerContainer}>
+                  <TouchableOpacity 
+                    style={[styles.pickerOption, periodType === 'monthly' && styles.selectedPicker]}
+                    onPress={() => setPeriodType('monthly')}
+                  >
+                    <Text style={[styles.pickerText, periodType === 'monthly' && styles.selectedPickerText]}>Mensual</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[styles.pickerOption, periodType === 'weekly' && styles.selectedPicker]}
+                    onPress={() => setPeriodType('weekly')}
+                  >
+                    <Text style={[styles.pickerText, periodType === 'weekly' && styles.selectedPickerText]}>Semanal</Text>
+                  </TouchableOpacity>
+                </View>
+                
+                <Text style={styles.fieldLabel}>Frecuencia</Text>
+                <TextInput
+                  style={styles.input}
+                  value={periodLength}
+                  onChangeText={setPeriodLength}
+                  keyboardType="number-pad"
+                  placeholder="1"
+                />
+                <Text style={styles.inputHelp}>
+                  Cada cuántos {periodType === 'monthly' ? 'meses' : 'semanas'} se repite esta tarea.
+                </Text>
+                
+                <View style={styles.rangeInputs}>
+                  <View style={styles.rangeInput}>
+                    <Text style={styles.fieldLabel}>Día inicio</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={startDay}
+                      onChangeText={setStartDay}
+                      keyboardType="number-pad"
+                      placeholder="1"
+                    />
+                  </View>
+                  <View style={styles.rangeInput}>
+                    <Text style={styles.fieldLabel}>Día final</Text>
+                    <TextInput
+                      style={styles.input}
+                      value={endDay}
+                      onChangeText={setEndDay}
+                      keyboardType="number-pad"
+                      placeholder="10"
+                    />
+                  </View>
+                </View>
+                
+                <Text style={styles.inputHelp}>
+                  {periodType === 'monthly' 
+                    ? 'Ejemplo: "1" a "10" = primeros 10 días del mes.'
+                    : 'Día 1=Domingo, 2=Lunes...7=Sábado. "2" a "6" = lunes a viernes.'
+                  }
                 </Text>
               </>
             )}
@@ -306,5 +442,45 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     flex: 1,
     lineHeight: 20,
+  },
+  fieldLabel: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#1D1D1F',
+    marginBottom: 8,
+    marginTop: 8,
+  },
+  pickerContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+  },
+  pickerOption: {
+    flex: 1,
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+    alignItems: 'center',
+  },
+  selectedPicker: {
+    borderColor: '#007AFF',
+    backgroundColor: '#F0F8FF',
+  },
+  pickerText: {
+    fontSize: 16,
+    color: '#1D1D1F',
+  },
+  selectedPickerText: {
+    color: '#007AFF',
+    fontWeight: '500',
+  },
+  rangeInputs: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 8,
+  },
+  rangeInput: {
+    flex: 1,
   },
 });
